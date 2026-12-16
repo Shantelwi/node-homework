@@ -8,6 +8,14 @@ const { randomUUID } = require("crypto");
 
 const jwt = require("jsonwebtoken");
 
+const { OAuth2Client } = require("google-auth-library");
+
+const googleOAuth2Client = new OAuth2Client(
+  process.env.GOOGLE_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_SECRET,
+  "postmessage",
+);
+
 const cookieFlags = (req) => {
   return {
     httpOnly: true,
@@ -63,19 +71,17 @@ async function register(req, res, next) {
     const data = await response.json();
     if (data.success) isPerson = true;
     delete req.body.recaptchaToken;
-  }else if (
+  } else if (
     process.env.RECAPTCHA_BYPASS &&
     req.get("X-Recaptcha-Test") === process.env.RECAPTCHA_BYPASS
-  ){
+  ) {
     // might be a test environment
     isPerson = true;
   }
   if (!isPerson) {
-    return res
-      .status(StatusCodes.BAD_REQUEST)
-      .json({
-        message: "Bot verification failed. Please complete the reCAPTCHA.",
-      });
+    return res.status(StatusCodes.BAD_REQUEST).json({
+      message: "Bot verification failed. Please complete the reCAPTCHA.",
+    });
   }
   const { error, value } = userSchema.validate(req.body, { abortEarly: false });
   if (error)
@@ -165,6 +171,54 @@ async function logon(req, res) {
   }
 }
 
+async function googleLogon(req, res, next) {
+  try {
+    const { code } = req.body;
+    if(!code) {
+      return res.status(400).json({ message: "Missing authorization code" });
+    }
+    const { tokens } = await googleOAuth2Client.getToken(code);
+    const ticket = await googleOAuth2Client.verifyIdToken({
+      idToken: tokens.id_token,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email || payload.email_verified !== true) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    const email = payload.email.toLowerCase();
+    const existingUser = await prisma.user.findUnique({ where: { email } });
+    if (existingUser) {
+      const csrfToken = setJwtCookie(req, res, existingUser);
+      return res.status(200).json({
+        name: existingUser.name,
+        email: existingUser.email,
+        csrfToken,
+      });
+    }
+    const hashedPassword = await hashPassword(randomUUID());
+
+    const newUser = await prisma.user.create({
+      data: {
+        name: payload.name,
+        email,
+        hashedPassword,
+      },
+    });
+    const csrfToken = setJwtCookie(req, res, newUser);
+
+    return res.status(201).json({
+      user: {
+        name: newUser.name,
+        email: newUser.email,
+      },
+      csrfToken,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function show(req, res) {
   const userId = parseInt(req.params.id);
 
@@ -214,6 +268,7 @@ function logoff(req, res) {
 module.exports = {
   register,
   logon,
+  googleLogon,
   show,
   logoff,
 };
