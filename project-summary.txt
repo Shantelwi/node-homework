@@ -1,1 +1,68 @@
-URL = https://node-homework-dajj.onrender.com
+# Node Class Final Project Summary
+
+**Deployed Backend URL:** https://node-homework-dajj.onrender.com
+
+## Additional Features
+
+In addition to the standard Tasklist functionality, I implemented the following features:
+
+### 1. Task Pagination, Sorting, and Filtering
+
+The `GET /api/tasks` endpoint supports pagination, sorting, and filtering.
+
+- `page`: Selects the page number (default: 1).
+- `limit`: Sets the number of tasks per page (default: 10).
+- `find`: Filters tasks by title using a case-insensitive search.
+- `sortBy`: Sorts by `title`, `priority`, `createdAt`, or `isCompleted`.
+- `sortDirection`: Sorts in ascending (`asc`) or descending (`desc`) order.
+
+**How to test using Postman:**
+
+1. Log in using `POST /api/users/logon` and your registered email and password.
+2. Send an authenticated GET request:
+
+`GET /api/tasks?page=1&limit=10&sortBy=createdAt&sortDirection=desc&find=shopping`
+
+3. Change the query parameters to test different pages, sorting options, and title searches.
+
+### 2. Analytics Endpoints
+
+I added analytics endpoints to retrieve user and task-related information.
+
+- `GET /api/analytics/users/:id` — Retrieves analytics for a specific user.
+- `GET /api/analytics/users` — Retrieves users with statistics.
+- `GET /api/analytics/tasks/search` — Searches tasks by a search term.
+
+**How to test using Postman:**
+
+1. Log in first to establish an authenticated session.
+2. Send these authenticated GET requests:
+
+`GET /api/analytics/users/1`
+
+`GET /api/analytics/users`
+
+`GET /api/analytics/tasks/search?q=Alex`
+
+3. You can also test the optional search limit:
+
+`GET /api/analytics/tasks/search?q=Alex&limit=1`
+
+The search endpoint requires a search term of sufficient length.
+
+### 3. Google OAuth Authentication
+
+I implemented Google OAuth so users can log in using their Google accounts instead of entering their email and password.
+
+**How to test:**
+
+1. Open the frontend application.
+2. Select the Google login button.
+3. Choose a Google account and complete authentication.
+4. Verify that the user is redirected to the application and logged in successfully.
+
+The backend handles the authorization code exchange, verifies the Google identity, checks whether the user already exists, and creates a JWT authentication cookie.
+
+## Authentication Requirement
+
+The task and analytics endpoints require authentication. Log in before testing them. In Postman, retain the authentication cookie returned by the login request so it can be sent with subsequent requests.
